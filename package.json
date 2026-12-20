@@ -1,0 +1,19 @@
+{
+  "name": "lol-album",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Album de figuritas de League of Legends con mercado entre jugadores",
+  "scripts": {
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17"
+  }
+}

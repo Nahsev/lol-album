@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Álbum de Figuritas</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; color-scheme: dark; }
+  main { max-width: 1100px; margin: auto; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 0; cursor: pointer; background: #c89b3c; color: #111; font-weight: 700; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.sec { background: #30363d; color: #e6edf3; }
+  input, select { font: inherit; padding: 9px 10px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: inherit; min-width: 0; }
+  nav { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+  nav button { background: #161b22; color: #e6edf3; border: 1px solid #30363d; }
+  nav button[aria-current="true"] { background: #c89b3c; color: #111; border-color: #c89b3c; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .carta { position: relative; aspect-ratio: 308 / 560; border: 3px solid var(--color, #c89b3c); border-radius: 10px; overflow: hidden; background: #161b22; }
+  .carta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .carta span { position: absolute; bottom: 0; width: 100%; padding: 6px 6px 7px; background: #000d; display: flex; flex-direction: column; text-align: center; line-height: 1.25; }
+  .carta small { font-size: 12px; color: #c9d1d9; }
+  .carta b { position: absolute; top: 5px; right: 5px; padding: 2px 6px; border-radius: 6px; background: #000d; font-size: 12px; }
+  .carta i { position: absolute; top: 5px; left: 5px; padding: 2px 6px; border-radius: 6px; background: #c89b3c; color: #111; font-size: 12px; font-style: normal; font-weight: 700; }
+  .campeon { padding: 0; font-weight: 400; background: none; color: inherit; }
+  .campeon.vacio { opacity: .45; }
+  .acciones { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  .acciones input { width: 90px; padding: 6px 8px; }
+  .acciones button { padding: 6px 10px; }
+  .precio { font-weight: 700; color: #e3b341; }
+  .auth { max-width: 380px; display: flex; flex-direction: column; gap: 10px; margin: 24px 0; }
+  table { border-collapse: collapse; width: 100%; max-width: 520px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #30363d; }
+  dialog { width: min(900px, calc(100% - 32px)); background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 12px; }
+  dialog::backdrop { background: #000b; }
+  #aviso { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 8px; background: #1f6feb; color: #fff; z-index: 10; }
+  #aviso.error { background: #da3633; }
+  .nota { color: #8b949e; font-size: 14px; }
+  footer { margin: 32px 0 8px; font-size: 12px; color: #8b949e; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Álbum de Figuritas</h1>
+    <div id="cuenta" class="fila" hidden>
+      <span id="usuario"></span>
+      <strong class="precio" id="monedas"></strong>
+      <button id="salir" class="sec">Salir</button>
+    </div>
+  </header>
+
+  <p id="estado">Cargando…</p>
+
+  <form id="auth" class="auth" hidden>
+    <h2>Entrá para jugar</h2>
+    <input id="nombre" placeholder="Nombre de usuario" autocomplete="username" maxlength="20" required>
+    <input id="clave" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+    <div class="fila">
+      <button type="submit">Entrar</button>
+      <button type="button" id="registrar" class="sec">Crear cuenta</button>
+    </div>
+    <p class="nota">Las monedas son solo del juego y no valen dinero real.</p>
+  </form>
+
+  <div id="app" hidden>
+    <nav id="pestanas">
+      <button data-tab="album">Álbum</button>
+      <button data-tab="sobres">Sobres</button>
+      <button data-tab="mercado">Mercado</button>
+    </nav>
+
+    <section id="tab-album" hidden>
+      <div class="fila">
+        <input id="buscar" type="search" placeholder="Buscar campeón…" aria-label="Buscar campeón">
+        <span id="progreso" class="nota"></span>
+      </div>
+      <div id="campeones" class="grilla"></div>
+    </section>
+
+    <section id="tab-sobres" hidden>
+      <p class="nota">Cada sobre trae <span class="n-sobre"></span> cartas únicas, con su número de copia y su desgaste (float). Cuanto más bajo el float, mejor conservada.</p>
+      <div class="fila">
+        <button id="diario"></button>
+        <button id="comprar" class="sec"></button>
+      </div>
+      <div id="salieron" class="grilla"></div>
+      <h2>Cartas que quedan en el mazo</h2>
+      <table id="escasez"><thead><tr><th>Rango</th><th>Quedan</th><th>Total</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="tab-mercado" hidden>
+      <div class="fila">
+        <input id="mq" type="search" placeholder="Buscar campeón…" aria-label="Buscar campeón en el mercado">
+        <select id="mrango" aria-label="Rango"><option value="">Todos los rangos</option></select>
+      </div>
+      <p id="mvacio" class="nota" hidden>No hay cartas en venta con ese filtro.</p>
+      <div id="ofertas" class="grilla"></div>
+    </section>
+  </div>
+
+  <dialog id="detalle">
+    <h2 id="dtitulo"></h2>
+    <p id="dfaltan" class="nota"></p>
+    <div id="dcartas" class="grilla"></div>
+    <form method="dialog"><p><button class="sec">Cerrar</button></p></form>
+  </dialog>
+
+  <div id="aviso" role="status" hidden></div>
+  <footer>Álbum de Figuritas was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</footer>
+</main>
+
+<script>
+const IMG = "https://ddragon.leagueoflegends.com/cdn/img/champion/loading";
+const $ = id => document.getElementById(id);
+
+let cfg = null, me = null, champions = [], cards = [], tab = "album", abierto = null;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+
+async function api(path, body) {
+  const post = body !== undefined;
+  const res = await fetch("/api/" + path, {
+    method: post ? "POST" : "GET",
+    headers: post ? { "Content-Type": "application/json" } : {},
+    body: post ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Algo salió mal.");
+  return data;
+}
+
+let avisoTimer;
+function aviso(texto, error = false) {
+  const a = $("aviso");
+  a.textContent = texto;
+  a.className = error ? "error" : "";
+  a.hidden = false;
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => (a.hidden = true), 4500);
+}
+
+async function hacer(fn) {
+  try { return await fn(); } catch (e) { aviso(e.message, true); }
+}
+
+const rango = nombre => cfg.ranks.find(r => r.nombre === nombre);
+const rangoIdx = nombre => cfg.ranks.findIndex(r => r.nombre === nombre);
+
+function carta(c, etiqueta) {
+  const img = el("img", { src: `${IMG}/${c.champion}_0.jpg`, alt: "", loading: "lazy" });
+  img.onerror = () => img.remove();
+  const div = el("div", { class: "carta" },
+    img,
+    etiqueta ? el("i", {}, etiqueta) : null,
+    el("b", {}, `N.º ${c.copyNo}/${c.copies}`),
+    el("span", {},
+      el("strong", {}, c.name),
+      el("small", {}, `${c.rank} · ${c.wear}`),
+      el("small", {}, `float ${c.float.toFixed(6)}`)));
+  div.style.setProperty("--color", rango(c.rank).color);
+  return div;
+}
+
+/* ---------- sesión ---------- */
+
+async function cargar() {
+  const { user } = await api("me");
+  me = user;
+  if (!cfg) cfg = await api("config");
+  $("estado").hidden = true;
+  $("auth").hidden = !!me;
+  $("app").hidden = !me;
+  $("cuenta").hidden = !me;
+  if (!me) return;
+  $("usuario").textContent = me.name;
+  $("monedas").textContent = `${me.coins} monedas`;
+  const [lista, col] = await Promise.all([api("champions"), api("collection")]);
+  champions = lista.champions;
+  cards = col.cards;
+  mostrar();
+}
+
+function entrar(ruta) {
+  return hacer(async () => {
+    await api(ruta, { name: $("nombre").value, password: $("clave").value });
+    $("clave").value = "";
+    await cargar();
+  });
+}
+
+$("auth").onsubmit = e => { e.preventDefault(); entrar("login"); };
+$("registrar").onclick = () => entrar("register");
+$("salir").onclick = () => hacer(async () => { await api("logout", {}); cards = []; await cargar(); });
+
+/* ---------- pestañas ---------- */
+
+for (const b of $("pestanas").children) b.onclick = () => { tab = b.dataset.tab; mostrar(); };
+
+function mostrar() {
+  for (const b of $("pestanas").children) b.setAttribute("aria-current", String(b.dataset.tab === tab));
+  for (const t of ["album", "sobres", "mercado"]) $("tab-" + t).hidden = t !== tab;
+  $("monedas").textContent = `${me.coins} monedas`;
+  if (tab === "album") pintarAlbum();
+  if (tab === "sobres") pintarSobres();
+  if (tab === "mercado") pintarMercado();
+  if (abierto) pintarDetalle();
+}
+
+async function refrescar() {
+  const [{ user }, col] = await Promise.all([api("me"), api("collection")]);
+  me = user;
+  cards = col.cards;
+  mostrar();
+}
+
+/* ---------- álbum ---------- */
+
+function porCampeon(id) { return cards.filter(c => c.champion === id); }
+
+function pintarAlbum() {
+  const filtro = $("buscar").value.trim().toLowerCase();
+  const slots = new Set(cards.map(c => c.champion + "|" + c.rank));
+  $("progreso").textContent = `Completaste ${slots.size} de ${champions.length * cfg.ranks.length} cartas distintas`;
+  $("campeones").replaceChildren(...champions
+    .filter(ch => ch.name.toLowerCase().includes(filtro))
+    .map(ch => {
+      const mias = porCampeon(ch.id);
+      const n = new Set(mias.map(c => c.rank)).size;
+      const img = el("img", { src: `${IMG}/${ch.id}_0.jpg`, alt: "", loading: "lazy" });
+      img.onerror = () => img.remove();
+      const tarjeta = el("div", { class: "carta" }, img,
+        el("span", {}, el("strong", {}, ch.name), el("small", {}, `${n}/${cfg.ranks.length} rangos · ${mias.length} cartas`)));
+      const b = el("button", { class: "campeon" + (mias.length ? "" : " vacio"), "aria-label": ch.name }, tarjeta);
+      b.onclick = () => { abierto = ch; pintarDetalle(); $("detalle").showModal(); };
+      return b;
+    }));
+}
+$("buscar").oninput = pintarAlbum;
+
+function pintarDetalle() {
+  const mias = porCampeon(abierto.id)
+    .sort((a, b) => rangoIdx(b.rank) - rangoIdx(a.rank) || a.float - b.float);
+  const tengo = new Set(mias.map(c => c.rank));
+  const faltan = cfg.ranks.filter(r => !tengo.has(r.nombre)).map(r => r.nombre);
+  $("dtitulo").textContent = abierto.name;
+  $("dfaltan").textContent = mias.length
+    ? (faltan.length ? `Te faltan estos rangos: ${faltan.join(", ")}.` : "Tenés todos los rangos.")
+    : "Todavía no tenés cartas de este campeón.";
+  $("dcartas").replaceChildren(...mias.map(c => {
+    const precio = el("input", { type: "number", min: "1", step: "1", placeholder: "Precio", "aria-label": "Precio" });
+    const acciones = c.listingId
+      ? el("div", { class: "acciones" },
+          el("span", { class: "precio" }, `En venta: ${c.price}`),
+          el("button", { class: "sec", onclick: () => hacer(async () => { await api("market/cancel", { listingId: c.listingId }); await refrescar(); }) }, "Retirar"))
+      : el("div", { class: "acciones" }, precio,
+          el("button", { onclick: () => hacer(async () => {
+            await api("market/list", { cardId: c.id, price: Number(precio.value) });
+            aviso("Carta puesta a la venta.");
+            await refrescar();
+          }) }, "Vender"));
+    return el("div", { class: "item" }, carta(c), acciones);
+  }));
+}
+
+/* ---------- sobres ---------- */
+
+function mostrarSalieron(nuevas, previas) {
+  const tenia = new Set(previas.map(c => c.champion + "|" + c.rank));
+  $("salieron").replaceChildren(...nuevas.map(c =>
+    el("div", { class: "item" }, carta(c, tenia.has(c.champion + "|" + c.rank) ? null : "NUEVA"))));
+}
+
+async function abrir(ruta) {
+  const previas = cards;
+  const r = await api(ruta, {});
+  await refrescar();
+  mostrarSalieron(r.cards, previas);
+}
+
+function pintarSobres() {
+  document.querySelectorAll(".n-sobre").forEach(s => (s.textContent = cfg.packSize));
+  $("diario").textContent = me.canClaim ? `Abrir sobre gratis de hoy (+${cfg.dailyCoins} monedas)` : "Ya abriste el sobre de hoy";
+  $("diario").disabled = !me.canClaim;
+  $("comprar").textContent = `Comprar un sobre (${cfg.packPrice} monedas)`;
+  $("comprar").disabled = me.coins < cfg.packPrice;
+  hacer(async () => {
+    const { ranks } = await api("stats");
+    $("escasez").tBodies[0].replaceChildren(...ranks.slice().reverse().map(r =>
+      el("tr", {}, el("td", {}, r.rank), el("td", {}, String(r.remaining)), el("td", {}, String(r.total)))));
+  });
+}
+$("diario").onclick = () => hacer(() => abrir("daily"));
+$("comprar").onclick = () => hacer(() => abrir("packs/buy"));
+
+/* ---------- mercado ---------- */
+
+let mTimer;
+function pintarMercado() {
+  if (cfg.ranks.length + 1 !== $("mrango").options.length) {
+    for (const r of cfg.ranks.slice().reverse()) $("mrango").append(el("option", { value: r.nombre }, r.nombre));
+  }
+  hacer(async () => {
+    const q = new URLSearchParams({ q: $("mq").value.trim(), rank: $("mrango").value });
+    const { listings } = await api("market?" + q);
+    $("mvacio").hidden = listings.length > 0;
+    $("ofertas").replaceChildren(...listings.map(l => {
+      const boton = l.mine
+        ? el("button", { class: "sec", onclick: () => hacer(async () => { await api("market/cancel", { listingId: l.listingId }); await refrescar(); }) }, "Retirar")
+        : el("button", { onclick: () => hacer(async () => {
+            await api("market/buy", { listingId: l.listingId });
+            aviso(`Compraste a ${l.name} (${l.rank}).`);
+            await refrescar();
+          }) }, "Comprar");
+      if (!l.mine) boton.disabled = me.coins < l.price;
+      return el("div", { class: "item" }, carta(l),
+        el("div", { class: "acciones" }, el("span", { class: "precio" }, `${l.price} monedas`), boton),
+        el("small", { class: "nota" }, l.mine ? "Es tuya" : `Vende ${l.seller}`));
+    }));
+  });
+}
+$("mq").oninput = () => { clearTimeout(mTimer); mTimer = setTimeout(pintarMercado, 300); };
+$("mrango").onchange = pintarMercado;
+
+$("detalle").onclose = () => { abierto = null; };
+
+cargar().catch(e => { $("estado").hidden = false; $("estado").textContent = e.message; });
+</script>
+</body>
+</html>

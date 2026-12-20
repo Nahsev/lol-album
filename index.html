@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Álbum de Figuritas</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; }
+  main { max-width: 1100px; margin: auto; }
+  button { font: inherit; padding: 10px 18px; border-radius: 8px; border: 0; cursor: pointer; background: #c89b3c; color: #111; font-weight: 700; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.sec { background: #30363d; color: #e6edf3; }
+  .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .carta { position: relative; aspect-ratio: 308 / 560; border: 3px solid var(--color); border-radius: 10px; overflow: hidden; background: #161b22; display: flex; align-items: center; justify-content: center; }
+  .carta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .carta span { position: absolute; bottom: 0; width: 100%; padding: 4px; background: #000c; font-size: 13px; text-align: center; }
+  .carta b { position: absolute; top: 4px; right: 4px; padding: 2px 6px; border-radius: 6px; background: #000d; font-size: 12px; }
+  .vacia { border-style: dashed; opacity: .55; text-align: center; font-size: 14px; padding: 6px; white-space: pre-line; }
+  #sobre { margin: 16px 0; }
+  #buscar { width: 100%; margin-bottom: 12px; padding: 10px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: inherit; font: inherit; }
+  .campeon { position: relative; aspect-ratio: 308 / 560; padding: 0; overflow: hidden; background: #161b22; color: #e6edf3; border: 3px solid #c89b3c; border-radius: 10px; font-weight: 400; }
+  .campeon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .campeon span { position: absolute; bottom: 0; width: 100%; padding: 6px 4px; background: #000c; font-size: 14px; text-align: center; }
+  dialog { width: min(760px, calc(100% - 32px)); background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 12px; }
+  dialog::backdrop { background: #000b; }
+  footer { margin: 32px 0 8px; font-size: 12px; color: #8b949e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Álbum de Figuritas</h1>
+  <p id="estado">Cargando campeones…</p>
+  <button id="abrir" disabled>Abrir sobre</button>
+  <button id="borrar" class="sec">Reiniciar álbum</button>
+  <div id="sobre" class="grilla"></div>
+  <input id="buscar" type="search" placeholder="Buscar campeón…" aria-label="Buscar campeón">
+  <div id="album" class="grilla"></div>
+  <dialog id="detalle">
+    <h2 id="titulo"></h2>
+    <div id="cartas" class="grilla"></div>
+    <form method="dialog"><p><button class="sec">Cerrar</button></p></form>
+  </dialog>
+  <footer>Álbum de Figuritas was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</footer>
+</main>
+<script>
+const BASE = "https://ddragon.leagueoflegends.com";
+const CLAVE = "album-figuritas-v2";
+
+// copias: cuántas cartas existen de cada campeón en ese rango.
+const RANGOS = [
+  { nombre: "Hierro",      copias: 256, color: "#8a8583" },
+  { nombre: "Bronce",      copias: 128, color: "#b0713a" },
+  { nombre: "Plata",       copias: 64,  color: "#b8c4ce" },
+  { nombre: "Oro",         copias: 32,  color: "#e3b341" },
+  { nombre: "Platino",     copias: 16,  color: "#4fd1c5" },
+  { nombre: "Esmeralda",   copias: 8,   color: "#1fbf75" },
+  { nombre: "Diamante",    copias: 4,   color: "#57a6ff" },
+  { nombre: "Master",      copias: 2,   color: "#b45ae0" },
+  { nombre: "Grandmaster", copias: 1,   color: "#e84057" },
+];
+
+let campeones = [];
+let version = "";
+let mias = {};
+try { mias = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch {}
+
+const $ = id => document.getElementById(id);
+const clave = (campeon, rango) => `${campeon.id}|${rango.nombre}`;
+const tengo = (campeon, rango) => mias[clave(campeon, rango)] || 0;
+
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(mias)); } catch {}
+}
+
+// Saca una carta del mazo: las que ya salieron no vuelven,
+// así que nunca hay más copias que las definidas en RANGOS.
+function sortear() {
+  const quedan = [];
+  let total = 0;
+  for (const campeon of campeones) {
+    for (const rango of RANGOS) {
+      const n = rango.copias - tengo(campeon, rango);
+      if (n > 0) { quedan.push({ campeon, rango, n }); total += n; }
+    }
+  }
+  let r = Math.random() * total;
+  return quedan.find(c => (r -= c.n) < 0) ?? null;
+}
+
+function dibujar(campeon, rango, etiqueta) {
+  const div = document.createElement("div");
+  div.className = "carta" + (tengo(campeon, rango) ? "" : " vacia");
+  div.style.setProperty("--color", rango.color);
+  if (!tengo(campeon, rango)) {
+    div.textContent = `${rango.nombre}\n${rango.copias} en total`;
+    return div;
+  }
+  const img = document.createElement("img");
+  img.src = `${BASE}/cdn/img/champion/loading/${campeon.id}_0.jpg`;
+  img.alt = campeon.name;
+  img.loading = "lazy";
+  const span = document.createElement("span");
+  span.textContent = `${campeon.name} · ${rango.nombre}`;
+  const b = document.createElement("b");
+  b.textContent = etiqueta;
+  div.append(img, span, b);
+  return div;
+}
+
+function verCampeon(campeon) {
+  $("titulo").textContent = campeon.name;
+  $("cartas").replaceChildren(...RANGOS.map(r =>
+    dibujar(campeon, r, `${tengo(campeon, r)}/${r.copias}`)));
+  $("detalle").showModal();
+}
+
+function actualizar() {
+  const filtro = $("buscar").value.trim().toLowerCase();
+  const visibles = campeones.filter(c => c.name.toLowerCase().includes(filtro));
+  $("album").replaceChildren(...visibles.map(campeon => {
+    const boton = document.createElement("button");
+    boton.className = "campeon";
+    const img = document.createElement("img");
+    img.src = `${BASE}/cdn/img/champion/loading/${campeon.id}_0.jpg`;
+    img.alt = campeon.name;
+    img.loading = "lazy";
+    const nombre = document.createElement("span");
+    nombre.textContent = `${campeon.name} ${RANGOS.filter(r => tengo(campeon, r)).length}/${RANGOS.length}`;
+    boton.append(img, nombre);
+    boton.onclick = () => verCampeon(campeon);
+    return boton;
+  }));
+  const distintas = Object.keys(mias).length;
+  $("estado").textContent = `Tenés ${distintas} de ${campeones.length * RANGOS.length} figuritas`;
+}
+
+$("abrir").onclick = () => {
+  const salieron = [];
+  for (let i = 0; i < 5; i++) {
+    const carta = sortear();
+    if (!carta) break;
+    const nueva = !tengo(carta.campeon, carta.rango);
+    mias[clave(carta.campeon, carta.rango)] = tengo(carta.campeon, carta.rango) + 1;
+    salieron.push(dibujar(carta.campeon, carta.rango, nueva ? "NUEVA" : "REPETIDA"));
+  }
+  $("sobre").replaceChildren(...salieron);
+  guardar();
+  actualizar();
+};
+
+$("borrar").onclick = () => {
+  if (!confirm("¿Borrar todas tus figuritas?")) return;
+  mias = {};
+  $("sobre").replaceChildren();
+  guardar();
+  if (campeones.length) actualizar();
+};
+
+$("buscar").oninput = () => { if (campeones.length) actualizar(); };
+
+async function pedir(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+(async () => {
+  try {
+    [version] = await pedir(`${BASE}/api/versions.json`);
+    const { data } = await pedir(`${BASE}/cdn/${version}/data/es_AR/champion.json`);
+    campeones = Object.values(data).sort((a, b) => a.name.localeCompare(b.name, "es"));
+    actualizar();
+    $("abrir").disabled = false;
+  } catch {
+    $("estado").textContent = "No se pudieron cargar los campeones. Revisá tu conexión y recargá la página.";
+  }
+})();
+</script>
+</body>
+</html>
